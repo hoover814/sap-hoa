@@ -1029,7 +1029,7 @@ function Contractors() {
     // Optimistic UI update
     const tempId = Date.now();
     setContractors(prev => [...prev, { ...newC, id: tempId }]);
-    setNewC({ category:"painters", business:"", contact:"", phone:"", website:"", note:"" });
+    setNewC({ category:"painters", business:"", contact:"", phone:"", website:"", recommendedBy:"", note:"" });
     setShowAdd(false);
     setSaving(true); setSaveMsg(null);
 
@@ -2487,16 +2487,19 @@ function ARCRequest() {
         }))
       );
 
-      await fetch(ARC_SCRIPT_URL, {
+      const res = await fetch(ARC_SCRIPT_URL, {
         method: "POST",
         body: JSON.stringify({ fields, files }),
       });
+      // Only show success when the script confirms the request was saved
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || "Save failed");
 
       setSubmitted(true);
       setForm(blank);
       setAttachments([]);
     } catch {
-      setError("Submission failed. Please try again or contact the board directly.");
+      setError("We're sorry, your request didn't go through. Your answers are still here, so please try again in a moment. If it keeps happening, email the board and we'll make sure it gets to the ARC Committee.");
     }
     setSubmitting(false);
   };
@@ -2728,6 +2731,12 @@ function ARCRequest() {
       </div>
 
       {/* ── Submit ── */}
+      {/* Repeat any error here so neighbors on phones see it next to the button */}
+      {error && (
+        <div style={{ marginTop: 20, padding: "12px 16px", background: "rgba(224,92,92,.1)", border: "1px solid rgba(224,92,92,.3)", borderRadius: 8, color: "#e05c5c", fontSize: 13 }}>
+          ⚠️ {error}
+        </div>
+      )}
       <div style={{ marginTop: 20, display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
         <button
           style={{ ...S.btn, opacity: submitting ? .6 : 1, width:"100%" }}
