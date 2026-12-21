@@ -20,12 +20,6 @@ function useIsMobile() {
 }
 
 // ── CONFIGURATION — update these when deploying to GitHub ──────────────────────
-const GOOGLE_SHEETS_CONFIG = {
-  apiKey: import.meta.env.VITE_GOOGLE_API_KEY,
-  spreadsheetId: import.meta.env.VITE_DIRECTORY_SHEET_ID,
-  range: "Directory!A2:F",
-};
-
 const CONTRACTORS_SHEET_CONFIG = {
   apiKey: import.meta.env.VITE_GOOGLE_API_KEY,
   spreadsheetId: import.meta.env.VITE_CONTRACTORS_SHEET_ID,
@@ -34,7 +28,6 @@ const CONTRACTORS_SHEET_CONFIG = {
 // Paste your Apps Script Web App URL here after deploying the script
 const CONTRACTORS_SCRIPT_URL = import.meta.env.VITE_CONTRACTORS_SCRIPT_URL;
 const BOARD_PASSWORD = (import.meta.env.VITE_BOARD_PASSWORD || "").trim();
-const PORTAL_PASSWORD = (import.meta.env.VITE_PORTAL_PASSWORD || "").trim();
 
 const BOARD_CONTENT_CONFIG = {
   apiKey:        import.meta.env.VITE_GOOGLE_API_KEY,
@@ -63,17 +56,6 @@ const TABS = [
   { id: "arc",         label: "ACR" },
   { id: "bylaws",      label: "Bylaws" },
   { id: "board",       label: "Board" },
-];
-
-
-
-const SAMPLE_NEIGHBORS = [
-  { id: 1, name: "The Johnson Family",   address: "101 Saint Andrews Dr", phone: "(404) 555-0101", email: "johnson@email.com" },
-  { id: 2, name: "Maria & Tom Chen",     address: "103 Saint Andrews Dr", phone: "(404) 555-0102", email: "chenfamily@email.com" },
-  { id: 3, name: "Robert Williams",      address: "105 Saint Andrews Dr", phone: "(404) 555-0103", email: "rwilliams@email.com" },
-  { id: 4, name: "The Patel Family",     address: "107 Saint Andrews Dr", phone: "(404) 555-0104", email: "patels@email.com" },
-  { id: 5, name: "Lisa & Mark Thompson", address: "109 Saint Andrews Dr", phone: "(404) 555-0105", email: "lmthompson@email.com" },
-  { id: 6, name: "David Garcia",         address: "111 Saint Andrews Dr", phone: "(404) 555-0106", email: "dgarcia@email.com" },
 ];
 
 
@@ -174,27 +156,16 @@ async function fetchBoardContent(range) {
 }
 
 
-const sheetsConfigured = () =>
-  GOOGLE_SHEETS_CONFIG.apiKey !== "YOUR_API_KEY_HERE" &&
-  GOOGLE_SHEETS_CONFIG.spreadsheetId !== "YOUR_SPREADSHEET_ID_HERE";
-
-async function fetchFromSheets() {
-  const { apiKey, spreadsheetId, range } = GOOGLE_SHEETS_CONFIG;
-  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(range)}?key=${apiKey}`;
-  let res;
-  try {
-    res = await fetch(url);
-  } catch {
-    throw new Error("NETWORK_BLOCKED");
-  }
-  if (res.status === 403) throw new Error("API_KEY_ERROR");
-  if (res.status === 404) throw new Error("SHEET_NOT_FOUND");
-  if (!res.ok) throw new Error("SHEETS_ERROR");
-  const data = await res.json();
-  if (!data.values || data.values.length === 0) return [];
-  return data.values.map((row, i) => ({
-    id: i + 1, name: row[0]||"", address: row[1]||"", phone: row[4]||"", email: row[5]||"",
-  }));
+// The Directory script checks the password and only then sends the listing.
+// Never check the portal password here: anything in this file is public.
+async function loginToPortal(password) {
+  const res = await fetch(DIRECTORY_SCRIPT_URL, {
+    method: "POST",
+    body: JSON.stringify({ action: "login", password }),
+  });
+  const json = await res.json();
+  if (!json.success || !Array.isArray(json.neighbors)) throw new Error(json.error || "LOGIN_FAILED");
+  return json.neighbors.map((n, i) => ({ id: i + 1, ...n }));
 }
 
 // ── EXPANDABLE CONTACT FORM ────────────────────────────────────────────────────
@@ -415,11 +386,8 @@ function ExpandableContactForm({ neighbors, onSubmit }) {
 }
 
 // ── NEIGHBORHOOD DIRECTORY ─────────────────────────────────────────────────────
-function NeighborhoodDirectory() {
-  const [neighbors, setNeighbors] = useState(SAMPLE_NEIGHBORS);
-  const [loading, setLoading]     = useState(false);
-  const [sheetError, setSheetError] = useState(null);
-  const [usingSheets, setUsingSheets] = useState(false);
+function NeighborhoodDirectory({ listing }) {
+  const [neighbors, setNeighbors] = useState(listing);
 
   const [boardUnlocked, setBoardUnlocked] = useState(false);
   const [pwInput, setPwInput]   = useState("");
@@ -431,24 +399,6 @@ function NeighborhoodDirectory() {
   const [newN, setNewN]           = useState({ name:"", address:"", phone:"", email:"" });
 
   const [search, setSearch] = useState("");
-
-  const loadFromSheets = () => {
-    setLoading(true); setSheetError(null); setUsingSheets(true);
-    fetchFromSheets()
-      .then(d => {
-        if (d.length > 0) setNeighbors(d);
-        setLoading(false);
-      })
-      .catch(e => {
-        setUsingSheets(false);
-        setSheetError(e.message);
-        setLoading(false);
-      });
-  };
-
-  useEffect(() => {
-    if (sheetsConfigured()) loadFromSheets();
-  }, []);
 
   const unlock = () => {
     if (pwInput === BOARD_PASSWORD) { setBoardUnlocked(true); setPwError(false); setPwInput(""); }
@@ -485,51 +435,6 @@ function NeighborhoodDirectory() {
         }} />
       )}
 
-      {/* Google Sheets setup guide */}
-      {!sheetsConfigured() && (
-        <div style={{ ...S.card, background:"rgba(91,141,238,.07)", border:"1px solid rgba(91,141,238,.25)" }}>
-          <div style={{ color:"#5b8dee", fontWeight:"bold", marginBottom:8 }}>📊 Connect Your Google Sheet</div>
-          <div style={{ color:"#8faa9a", fontSize:13, marginBottom:10 }}>
-            Create a Google Sheet with these column headers in row 1:&nbsp;
-            <strong style={{color:"#e8e0d0"}}>Name | Address | Phone | Email</strong>
-            &nbsp;— name the tab <code style={{color:"#c9a84c"}}>Directory</code>.
-          </div>
-          <div style={S.codeBlock}>{`// Update the config at the top of saphoa-hub.jsx:
-const GOOGLE_SHEETS_CONFIG = {
-  apiKey: "AIzaSy...",           // Google Cloud Console → Credentials
-  spreadsheetId: "1BxiM...",    // from your Sheet's URL
-  range: "Directory!A2:D",
-};`}</div>
-          <div style={{ marginTop:12, fontSize:12, color:"#8faa9a" }}>
-            <strong style={{color:"#e8e0d0"}}>Quick steps:</strong> Google Cloud Console → Enable Sheets API → Create API Key → share your Sheet as "Anyone with the link can view."
-          </div>
-        </div>
-      )}
-
-      {sheetError && (
-        <div style={{ ...S.card, border:"1px solid rgba(224,92,92,.3)", background:"rgba(224,92,92,.07)", marginBottom:16 }}>
-          <div style={{color:"#e05c5c", fontWeight:"bold", marginBottom:6}}>
-            {sheetError === "NETWORK_BLOCKED"
-              ? "⚠️ Preview Environment Detected"
-              : sheetError === "API_KEY_ERROR"
-              ? "⚠️ API Key Error"
-              : sheetError === "SHEET_NOT_FOUND"
-              ? "⚠️ Sheet Not Found"
-              : "⚠️ Could Not Connect to Google Sheets"}
-          </div>
-          <div style={{color:"#8faa9a", fontSize:13, marginBottom:10}}>
-            {sheetError === "NETWORK_BLOCKED"
-              ? "External network requests are blocked in this preview. The live directory will load correctly once deployed to GitHub Pages. Sample data is shown below."
-              : sheetError === "API_KEY_ERROR"
-              ? "Your API key was rejected. Make sure it is restricted to the Sheets API and your domains in Google Cloud Console."
-              : sheetError === "SHEET_NOT_FOUND"
-              ? "The Spreadsheet ID may be incorrect, or the Sheet is not shared publicly. Check your sharing settings."
-              : "Unable to reach Google Sheets. Check your API key, Spreadsheet ID, and that the sheet tab is named 'Directory'."}
-          </div>
-          <button style={{...S.btnSm}} onClick={loadFromSheets}>↻ Retry</button>
-        </div>
-      )}
-
       {/* Controls row */}
       <div style={{ display:"flex", gap:12, marginBottom:20, flexWrap:"wrap", alignItems:"center" }}>
         <input
@@ -564,11 +469,8 @@ const GOOGLE_SHEETS_CONFIG = {
         </div>
       )}
 
-      {loading && <div style={{textAlign:"center",color:"#8faa9a",padding:40}}>⏳ Loading from Google Sheets...</div>}
-
       {/* Card grid */}
-      {!loading && (
-        <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:10, marginTop:8 }}>
+      <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:10, marginTop:8 }}>
           {filtered.map((n,idx) => (
             <div key={n.id}
               style={{
@@ -621,8 +523,7 @@ const GOOGLE_SHEETS_CONFIG = {
               No neighbors match your search.
             </div>
           )}
-        </div>
-      )}
+      </div>
 
       {boardUnlocked && (
         <div style={{...S.card, marginTop:24, background:"rgba(91,141,238,.06)", border:"1px solid rgba(91,141,238,.2)"}}>
@@ -2883,25 +2784,33 @@ function ARCRequest() {
 // ── ROOT ───────────────────────────────────────────────────────────────────────
 export default function App() {
   const [tab, setTab]             = useState("dashboard");
-  const [portalUnlocked, setPortalUnlocked] = useState(false);
+  const [neighbors, setNeighbors] = useState(null); // null until the script accepts the password
+  const [checking, setChecking]   = useState(false);
   const [pwInput, setPwInput]     = useState("");
-  const [pwError, setPwError]     = useState(false);
+  const [pwError, setPwError]     = useState("");
   const [menuOpen, setMenuOpen]   = useState(false);
   const isMobile                  = useIsMobile();
 
-  const unlock = () => {
-    if (pwInput.trim() === PORTAL_PASSWORD) {
-      setPortalUnlocked(true);
-      setPwError(false);
+  const unlock = async () => {
+    if (checking || !pwInput.trim()) return;
+    setChecking(true);
+    setPwError("");
+    try {
+      setNeighbors(await loginToPortal(pwInput.trim()));
       setPwInput("");
-    } else {
-      setPwError(true);
+    } catch (err) {
+      setPwError(
+        err.message === "WRONG_PASSWORD" ? "That password didn't match. Please try again."
+        : err.message === "TOO_MANY_TRIES" ? "There have been a lot of login tries. Please wait about 10 minutes and try again."
+        : "We couldn't reach the portal just now. Please try again in a moment."
+      );
     }
+    setChecking(false);
   };
 
   const render = () => { switch(tab) {
     case"dashboard":   return <Dashboard onNavigate={setTab}/>;
-    case"directory":   return <NeighborhoodDirectory/>;
+    case"directory":   return <NeighborhoodDirectory listing={neighbors}/>;
     case"contractors": return <Contractors/>;
     case"newsletter":  return <Newsletter/>;
     case"arc":         return <ARCRequest/>;
@@ -2913,7 +2822,7 @@ export default function App() {
   // ── PORTAL LOGIN SCREEN ──
   const [helpOpen, setHelpOpen] = useState(false);
 
-  if (!portalUnlocked) return (
+  if (!neighbors) return (
     <div style={{ ...S.app, display:"flex", alignItems:"center", justifyContent:"center", minHeight:"100vh", position:"relative" }}>
 
       {/* Help button — top right */}
@@ -2987,17 +2896,18 @@ export default function App() {
             type="password"
             placeholder="••••••••"
             value={pwInput}
-            onChange={e => { setPwInput(e.target.value); setPwError(false); }}
+            onChange={e => { setPwInput(e.target.value); setPwError(""); }}
             onKeyDown={e => e.key === "Enter" && unlock()}
             autoFocus
           />
           {pwError && (
             <div style={{ color:"#e05c5c", fontSize:13, marginBottom:12 }}>
-              Incorrect password — please try again.
+              {pwError}
             </div>
           )}
-          <button style={{ ...S.btn, width:"100%", fontSize:15, padding:"13px 20px" }} onClick={unlock}>
-            Enter Portal
+          <button disabled={checking}
+            style={{ ...S.btn, width:"100%", fontSize:15, padding:"13px 20px", opacity: checking ? .7 : 1 }} onClick={unlock}>
+            {checking ? "Opening the portal..." : "Enter Portal"}
           </button>
           <div style={{ color:"#8faa9a", fontSize:11, marginTop:16, fontStyle:"italic" }}>
             Don't have the password? Click <strong style={{color:"#c9a84c"}}>Need Help?</strong> in the top right.

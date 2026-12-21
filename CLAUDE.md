@@ -7,11 +7,12 @@ GitHub repo: https://github.com/hoover814/sap-hoa (local folder is named `saphoa
 ## Stack
 - React + Vite. Most of the app lives in `src/App.jsx`.
 - Hosting: Cloudflare Pages. Every push to `main` deploys to sapga.org automatically.
-- Data: three Google Sheets (Directory, Contractors, BoardContent) read through the Sheets API.
+- Data: Contractors and BoardContent sheets are read through the Sheets API. The Directory sheet is private and only comes through its Apps Script after the portal password is checked.
 - Writes: four Google Apps Script deployments (Directory, Contractors, ARC, Board).
 
 ## Secrets and config
-- All sensitive values (API key, spreadsheet IDs, Apps Script URLs, portal password) are Cloudflare environment variables with the `VITE_` prefix.
+- API key, spreadsheet IDs, Apps Script URLs and the board password are Cloudflare environment variables with the `VITE_` prefix. Anything with that prefix ends up in the public website code, so never use it for a real secret.
+- The portal password is NOT a `VITE_` variable. It lives in the Directory Apps Script under Project Settings > Script Properties > `PORTAL_PASSWORD`. Change it there; no website update is needed.
 - Never hardcode or commit these values. Read them with `import.meta.env.VITE_...`.
 - The Sheets API key is restricted to sapga.org, so Sheets reads may fail on localhost. That is expected.
 
