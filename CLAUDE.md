@@ -53,3 +53,5 @@ GitHub repo: https://github.com/hoover814/sap-hoa (local folder is named `saphoa
 
 ## On the horizon
 - Zelle payment information section
+- Weather forecast card on the Dashboard
+- Local news card on the Dashboard, updated daily. Idea: a Google Apps Script collects headlines each morning from trusted local sources (county, city, one local outlet), and the card shows about five headlines with links, below announcements and events. Check first that each source offers a feed and allows this use, and decide how to filter unwanted stories.
