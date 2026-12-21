@@ -1394,6 +1394,91 @@ function ContractorGrid({ items, catColor, onDelete }) {
 // ── BOARD TAB ──────────────────────────────────────────────────────────────────
 
 
+// Totals only. Homeowner details stay in the private Google Sheet.
+function ArcSummaryCard() {
+  const [totals, setTotals]     = useState(null);
+  const [sheetUrl, setSheetUrl] = useState("");
+  const [status, setStatus]     = useState("loading");
+
+  const load = async () => {
+    try {
+      const res  = await fetch(`${ARC_SCRIPT_URL}?action=summary`);
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error || "Totals unavailable");
+      setTotals(json.totals);
+      setSheetUrl(json.dashboardUrl || "");
+      setStatus("ok");
+    } catch {
+      setStatus("error");
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const refresh = () => { setStatus("loading"); load(); };
+
+  const Stat = ({ value, label, rgb }) => (
+    <div style={{...S.statCard(rgb), padding:"14px 6px"}}>
+      <div style={{...S.statNum, fontSize:30}}>{value}</div>
+      <div style={{...S.statLabel, fontSize:11, letterSpacing:.5}}>{label}</div>
+    </div>
+  );
+
+  return (
+    <div style={{...S.card, marginBottom:24}}>
+      <div style={S.cardTitle}>🏡 Architectural Requests</div>
+
+      {status === "loading" && (
+        <div style={{color:"#8faa9a", fontSize:14}}>Gathering the latest totals...</div>
+      )}
+
+      {status === "error" && (
+        <div style={{color:"#e09a3a", fontSize:14, marginBottom:14}}>
+          We couldn't load the totals just now. Please try again in a moment.
+        </div>
+      )}
+
+      {status === "ok" && (
+        <>
+          <div style={{display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:10, marginBottom:14}}>
+            <Stat value={totals.waiting} label="Waiting" rgb="201,168,76" />
+            <Stat value={totals.overdue} label="Past 10 days" rgb={totals.overdue > 0 ? "224,92,92" : "76,175,135"} />
+            <Stat value={totals.oldestDays} label="Oldest (days)" rgb="91,141,238" />
+          </div>
+          <div style={{color:"#e8e0d0", fontSize:14, marginBottom:6}}>
+            {totals.waiting === 0
+              ? "All caught up! No requests are waiting for review."
+              : totals.overdue > 0
+                ? "Some neighbors have waited longer than the 10 days we promise."
+                : "Every waiting request is still within our 10 day promise."}
+          </div>
+          <div style={{color:"#8faa9a", fontSize:13, marginBottom:16}}>
+            Decided so far: {totals.approved} approved, {totals.conditional} conditional, {totals.declined} declined
+          </div>
+        </>
+      )}
+
+      {status !== "loading" && (
+        <div style={{display:"flex", gap:10, flexWrap:"wrap", alignItems:"center"}}>
+          {sheetUrl && (
+            <a href={sheetUrl} target="_blank" rel="noopener noreferrer"
+              style={{...S.btn, marginRight:0, textDecoration:"none", display:"inline-block"}}>
+              Open ARC Dashboard
+            </a>
+          )}
+          <button style={S.btnOut} onClick={refresh}>Refresh</button>
+        </div>
+      )}
+
+      {sheetUrl && status === "ok" && (
+        <div style={{color:"#8faa9a", fontSize:12, marginTop:12}}>
+          Opens in Google Sheets. Please sign in with the Google account the board shared it with.
+        </div>
+      )}
+    </div>
+  );
+}
+
 function BoardTab() {
   const [unlocked, setUnlocked]   = useState(false);
   const [pwInput, setPwInput]     = useState("");
@@ -1747,6 +1832,8 @@ function BoardTab() {
           <button style={S.btnOut} onClick={()=>setUnlocked(false)}>🔒 Lock</button>
         </div>
       </div>
+
+      <ArcSummaryCard />
 
       {/* Section switcher */}
       <div style={{display:"flex", gap:8, marginBottom:24, flexWrap:"wrap"}}>
