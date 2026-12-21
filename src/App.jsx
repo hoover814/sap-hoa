@@ -815,7 +815,12 @@ function Newsletter() {
   return (
     <div>
       <div style={S.secHead}>Newsletter</div>
-      <div style={S.secSub}>Stay up to date with news and updates from Saint Andrews Park.</div>
+      <div style={{ ...S.secSub, marginBottom:10 }}>Stay up to date with news and updates from Saint Andrews Park.</div>
+      <div style={{ ...S.secSub, lineHeight:1.7 }}>
+        Interested in contributing to the newsletter? We'd love your help! Share a story, a recipe, a photo or a neighbor
+        shout-out, or try your hand at writing a whole edition. No experience needed. Just email{" "}
+        <a href="mailto:jacobharmon18@gmail.com?subject=Newsletter%20Submission" style={{ color:"#c9a84c", fontWeight:"bold" }}>Jacob Harmon</a>.
+      </div>
 
       {NEWSLETTERS.map((n, idx) => {
         const isOpen = openId === n.id;
