@@ -469,8 +469,8 @@ function NeighborhoodDirectory({ listing }) {
         </div>
       )}
 
-      {/* Card grid */}
-      <div style={{ display:"grid", gridTemplateColumns:"1fr", gap:10, marginTop:8 }}>
+      {/* Card grid: one column on phones, more on wider screens */}
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(min(100%,280px),1fr))", gap:10, marginTop:8 }}>
           {filtered.map((n,idx) => (
             <div key={n.id}
               style={{
