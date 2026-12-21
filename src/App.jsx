@@ -2323,6 +2323,7 @@ function ARCRequest() {
         <div style={{ marginTop: 14, padding: "10px 14px", background: "rgba(201,168,76,.08)", border: "1px solid rgba(201,168,76,.2)", borderRadius: 8, color: "#ccc5b5", fontSize: 13, lineHeight: 1.7 }}>
           All sections of this form must be filled out completely. Upon receiving the Change Request, the HOA Board will review and send a written or electronic response. Requests will be reviewed and returned
           <strong style={{color:"#c9a84c"}}> no later than 10 days</strong> after receipt by the committee.
+          If you have any questions, please reach out to Jacob Harmon at <a href="tel:+17705587490" style={{color:"#c9a84c", fontWeight:"bold", whiteSpace:"nowrap"}}>770.558.7490</a>.
         </div>
       </div>
 
@@ -2333,9 +2334,9 @@ function ARCRequest() {
         </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(160px,1fr))", gap: 14 }}>
+      <div>
 
-        {/* ── Left column: Homeowner Info ── */}
+        {/* ── Homeowner Info ── */}
         <div style={S.card}>
           <div style={{ ...S.cardTitle, marginBottom: 18 }}>👤 Homeowner Information</div>
 
@@ -2376,35 +2377,38 @@ function ARCRequest() {
           </div>
         </div>
 
-        {/* ── Right column: Change Types ── */}
+        {/* ── Change Types ── */}
         <div style={S.card}>
           <div style={{ ...S.cardTitle, marginBottom: 6 }}>📋 Type of Change</div>
           <div style={{ color: "#8faa9a", fontSize: 12, marginBottom: 16, lineHeight: 1.5 }}>
             All changes checked below must include detailed descriptions in the area provided. Select all that apply.
           </div>
 
-          {CHANGE_TYPES.map(type => (
-            <div key={type}
-              onClick={() => toggleType(type)}
-              style={{
-                display: "flex", alignItems: "center", gap: 12,
-                padding: "10px 14px", borderRadius: 8, marginBottom: 8,
-                cursor: "pointer", userSelect: "none",
-                background: form.changeTypes.includes(type) ? "rgba(201,168,76,.12)" : "rgba(255,255,255,.04)",
-                border: form.changeTypes.includes(type) ? "1px solid rgba(201,168,76,.5)" : "1px solid rgba(255,255,255,.08)",
-                transition: "all .15s",
-              }}>
-              <div style={{
-                width: 18, height: 18, borderRadius: 4, flexShrink: 0,
-                border: form.changeTypes.includes(type) ? "2px solid #c9a84c" : "2px solid rgba(201,168,76,.3)",
-                background: form.changeTypes.includes(type) ? "#c9a84c" : "transparent",
-                display: "flex", alignItems: "center", justifyContent: "center",
-              }}>
-                {form.changeTypes.includes(type) && <span style={{ color: "#1a2332", fontSize: 12, fontWeight: "bold", lineHeight: 1 }}>✓</span>}
+          {/* One column on phones, two on wider screens */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,260px),1fr))", gap: 8, marginBottom: 8 }}>
+            {CHANGE_TYPES.map(type => (
+              <div key={type}
+                onClick={() => toggleType(type)}
+                style={{
+                  display: "flex", alignItems: "center", gap: 12,
+                  padding: "10px 14px", borderRadius: 8,
+                  cursor: "pointer", userSelect: "none",
+                  background: form.changeTypes.includes(type) ? "rgba(201,168,76,.12)" : "rgba(255,255,255,.04)",
+                  border: form.changeTypes.includes(type) ? "1px solid rgba(201,168,76,.5)" : "1px solid rgba(255,255,255,.08)",
+                  transition: "all .15s",
+                }}>
+                <div style={{
+                  width: 18, height: 18, borderRadius: 4, flexShrink: 0,
+                  border: form.changeTypes.includes(type) ? "2px solid #c9a84c" : "2px solid rgba(201,168,76,.3)",
+                  background: form.changeTypes.includes(type) ? "#c9a84c" : "transparent",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}>
+                  {form.changeTypes.includes(type) && <span style={{ color: "#1a2332", fontSize: 12, fontWeight: "bold", lineHeight: 1 }}>✓</span>}
+                </div>
+                <span style={{ color: form.changeTypes.includes(type) ? "#e8e0d0" : "#8faa9a", fontSize: 14 }}>{type}</span>
               </div>
-              <span style={{ color: form.changeTypes.includes(type) ? "#e8e0d0" : "#8faa9a", fontSize: 14 }}>{type}</span>
-            </div>
-          ))}
+            ))}
+          </div>
 
           {form.changeTypes.includes("Other") && (
             <div style={{ marginTop: 4, marginBottom: 8 }}>
