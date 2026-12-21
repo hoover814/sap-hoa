@@ -1394,17 +1394,26 @@ function ContractorGrid({ items, catColor, onDelete }) {
 // ── BOARD TAB ──────────────────────────────────────────────────────────────────
 
 
-// Totals only. Homeowner details stay in the private Google Sheet.
-function ArcSummaryCard() {
+// Board trackers show totals only. Neighbor details stay in the Google Sheets.
+function TrackerStat({ value, label, rgb }) {
+  return (
+    <div style={{...S.statCard(rgb), padding:"14px 6px"}}>
+      <div style={{...S.statNum, fontSize:30}}>{value}</div>
+      <div style={{...S.statLabel, fontSize:11, letterSpacing:.5}}>{label}</div>
+    </div>
+  );
+}
+
+function TrackerCard({ title, scriptUrl, linkLabel, linkNote, stats, headline, detail }) {
   const [totals, setTotals]     = useState(null);
   const [sheetUrl, setSheetUrl] = useState("");
   const [status, setStatus]     = useState("loading");
 
   const load = async () => {
     try {
-      const res  = await fetch(`${ARC_SCRIPT_URL}?action=summary`);
+      const res  = await fetch(`${scriptUrl}?action=summary`);
       const json = await res.json();
-      if (!json.success) throw new Error(json.error || "Totals unavailable");
+      if (!json.success || !json.totals) throw new Error(json.error || "Totals unavailable");
       setTotals(json.totals);
       setSheetUrl(json.dashboardUrl || "");
       setStatus("ok");
@@ -1417,16 +1426,9 @@ function ArcSummaryCard() {
 
   const refresh = () => { setStatus("loading"); load(); };
 
-  const Stat = ({ value, label, rgb }) => (
-    <div style={{...S.statCard(rgb), padding:"14px 6px"}}>
-      <div style={{...S.statNum, fontSize:30}}>{value}</div>
-      <div style={{...S.statLabel, fontSize:11, letterSpacing:.5}}>{label}</div>
-    </div>
-  );
-
   return (
-    <div style={{...S.card, marginBottom:24}}>
-      <div style={S.cardTitle}>🏡 Architectural Requests</div>
+    <div style={{...S.card, marginBottom:0}}>
+      <div style={S.cardTitle}>{title}</div>
 
       {status === "loading" && (
         <div style={{color:"#8faa9a", fontSize:14}}>Gathering the latest totals...</div>
@@ -1441,20 +1443,10 @@ function ArcSummaryCard() {
       {status === "ok" && (
         <>
           <div style={{display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:10, marginBottom:14}}>
-            <Stat value={totals.waiting} label="Waiting" rgb="201,168,76" />
-            <Stat value={totals.overdue} label="Past 10 days" rgb={totals.overdue > 0 ? "224,92,92" : "76,175,135"} />
-            <Stat value={totals.oldestDays} label="Oldest (days)" rgb="91,141,238" />
+            {stats(totals).map(s => <TrackerStat key={s.label} {...s} />)}
           </div>
-          <div style={{color:"#e8e0d0", fontSize:14, marginBottom:6}}>
-            {totals.waiting === 0
-              ? "All caught up! No requests are waiting for review."
-              : totals.overdue > 0
-                ? "Some neighbors have waited longer than the 10 days we promise."
-                : "Every waiting request is still within our 10 day promise."}
-          </div>
-          <div style={{color:"#8faa9a", fontSize:13, marginBottom:16}}>
-            Decided so far: {totals.approved} approved, {totals.conditional} conditional, {totals.declined} declined
-          </div>
+          <div style={{color:"#e8e0d0", fontSize:14, marginBottom:6}}>{headline(totals)}</div>
+          <div style={{color:"#8faa9a", fontSize:13, marginBottom:16}}>{detail(totals)}</div>
         </>
       )}
 
@@ -1463,7 +1455,7 @@ function ArcSummaryCard() {
           {sheetUrl && (
             <a href={sheetUrl} target="_blank" rel="noopener noreferrer"
               style={{...S.btn, marginRight:0, textDecoration:"none", display:"inline-block"}}>
-              Open ARC Dashboard
+              {linkLabel}
             </a>
           )}
           <button style={S.btnOut} onClick={refresh}>Refresh</button>
@@ -1471,11 +1463,53 @@ function ArcSummaryCard() {
       )}
 
       {sheetUrl && status === "ok" && (
-        <div style={{color:"#8faa9a", fontSize:12, marginTop:12}}>
-          Opens in Google Sheets. Please sign in with the Google account the board shared it with.
-        </div>
+        <div style={{color:"#8faa9a", fontSize:12, marginTop:12}}>{linkNote}</div>
       )}
     </div>
+  );
+}
+
+function ArcSummaryCard() {
+  return (
+    <TrackerCard
+      title="🏡 Architectural Requests"
+      scriptUrl={ARC_SCRIPT_URL}
+      linkLabel="Open ARC Dashboard"
+      linkNote="Opens in Google Sheets. Please sign in with the Google account the board shared it with."
+      stats={t => [
+        { value: t.waiting,    label: "Waiting",       rgb: "201,168,76" },
+        { value: t.overdue,    label: "Past 10 days",  rgb: t.overdue > 0 ? "224,92,92" : "76,175,135" },
+        { value: t.oldestDays, label: "Oldest (days)", rgb: "91,141,238" },
+      ]}
+      headline={t => t.waiting === 0
+        ? "All caught up! No requests are waiting for review."
+        : t.overdue > 0
+          ? "Some neighbors have waited longer than the 10 days we promise."
+          : "Every waiting request is still within our 10 day promise."}
+      detail={t => `Decided so far: ${t.approved} approved, ${t.conditional} conditional, ${t.declined} declined`}
+    />
+  );
+}
+
+function DirectorySummaryCard() {
+  return (
+    <TrackerCard
+      title="📖 Directory Updates"
+      scriptUrl={DIRECTORY_SCRIPT_URL}
+      linkLabel="Open Pending List"
+      linkNote="Opens in Google Sheets. After you update the Directory tab, change the request's Status to Complete."
+      stats={t => [
+        { value: t.adds,       label: "New neighbors", rgb: "201,168,76" },
+        { value: t.edits,      label: "Info updates",  rgb: "76,175,135" },
+        { value: t.oldestDays, label: "Oldest (days)", rgb: "91,141,238" },
+      ]}
+      headline={t => t.waiting === 0
+        ? "All caught up! No directory changes are waiting."
+        : t.waiting === 1
+          ? "1 directory change is waiting for review."
+          : `${t.waiting} directory changes are waiting for review.`}
+      detail={t => `Completed so far: ${t.completed}`}
+    />
   );
 }
 
@@ -1833,7 +1867,10 @@ function BoardTab() {
         </div>
       </div>
 
-      <ArcSummaryCard />
+      <div style={{display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,300px),1fr))", gap:16, marginBottom:24}}>
+        <ArcSummaryCard />
+        <DirectorySummaryCard />
+      </div>
 
       {/* Section switcher */}
       <div style={{display:"flex", gap:8, marginBottom:24, flexWrap:"wrap"}}>
